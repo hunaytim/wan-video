@@ -48,7 +48,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 10px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
 .go{width:100%;border:0;background:var(--main);color:var(--on);border-radius:12px;min-height:50px;font-weight:600;margin-top:16px}
 .go:disabled{opacity:.5;cursor:not-allowed}
-.err{color:var(--bad);margin:10px 0 0;overflow-wrap:anywhere}
+.err{color:var(--bad);margin:12px 0 0;padding:10px 12px;border:1px solid currentColor;border-radius:10px;overflow-wrap:anywhere}
 #keyMsg{margin:10px 0 0;font-weight:500}.vh{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
 .key{position:relative;display:flex;gap:8px;margin-top:8px}.key button{flex:none}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -105,6 +105,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
     </div>
     <div class="field" id="negBox"><label for="neg">ما لا تريده في المشهد</label><input id="neg" dir="auto" value="morphing, warping, deformed hands, extra fingers, extra limbs, distorted face, objects appearing or disappearing, inconsistent details, flickering, blurry, low quality, watermark, text"></div>
   </details>
+  <label class="check"><input id="consent" type="checkbox"><span>لا يظهر في الملف أشخاص حقيقيون، أو لديّ موافقتهم على هذا التعديل</span></label>
   <button class="go" id="go" type="button">إنشاء الفيديو</button>
   <p class="note" id="cost"></p>
   <p class="err" id="err" role="alert" hidden></p>
@@ -112,7 +113,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 </div>
 
 <section class="card" id="histBox" hidden><h2>مقاطعك السابقة</h2><div class="list" id="hist"></div><p class="note">تُحفظ الروابط في هذا المتصفح، وقد تنتهي صلاحيتها لدى fal، فنزّل ما تريد الاحتفاظ به.</p></section>
-<p class="note">فلتر المحتوى الحساس مفعّل دائمًا. لا تستخدم صور أشخاص حقيقيين دون موافقتهم.</p>
+<p class="note">فلتر المحتوى الحساس مفعّل دائمًا.</p>
 </main>
 <script>
 {
@@ -141,7 +142,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('wan.'+k))??d}c
 const s={mode:'i2v',frames:81,res:'720p',src:{},result:null,busy:false};
 let key=store.get('key',''), run=0, job=null;
 
-const err=m=>{$('err').textContent=m||'';$('err').hidden=!m};
+const err=m=>{$('err').textContent=m||'';$('err').hidden=!m;if(m)$('err').scrollIntoView({block:'center'})};
 const showKey=on=>{$('keyBox').hidden=!on;$('keyBtn').setAttribute('aria-expanded',on)};
 
 function draw(){
@@ -158,7 +159,7 @@ function draw(){
   if(url&&isVid){if($('vid').getAttribute('src')!==url)$('vid').src=url}
   else{$('vid').pause();$('vid').removeAttribute('src');if(url)$('img').src=url}
   $('change').hidden=!src||s.busy;$('back').hidden=!s.result||!src;$('save').hidden=$('open').hidden=!s.result;if(s.result)$('open').href=s.result;if(!url||!isVid)$('info').hidden=true;prep(s.result);
-  $('wait').hidden=!s.busy;$('go').disabled=s.busy;
+  if(s.busy&&$('wait').hidden)$('stage').scrollIntoView({block:'center'});$('wait').hidden=!s.busy;$('go').disabled=s.busy;
   $('keyBtn').textContent=key?'المفتاح محفوظ':'أضف مفتاح fal';
   $('resNote').textContent=v2v?'يُعدَّل المقطع بطوله الكامل، ويبقى صوته الأصلي.':RES_NOTE[s.res];
   $('cost').textContent=v2v&&!src?.dur?`التكلفة: ${EDIT_PRICE[s.res].toFixed(2)} دولار لكل ثانية، تُخصم من حسابك في fal.`:`التكلفة التقريبية: ${cost().toFixed(2)} دولار، تُخصم من حسابك في fal.`;
@@ -199,7 +200,7 @@ async function upload(blob,name){ // رفع مباشر إلى تخزين fal، �
   if(blob.size<8*1024*1024)return dataURL(blob);
   throw Error('تعذّر رفع الملف بعد ثلاث محاولات. تحقق من الإنترنت، أو اختر ملفًا أصغر.')}
 async function take(f){
-  if(!f||s.busy)return;err();const mode=s.mode;
+  if(!f||s.busy)return;err();$('consent').checked=false;const mode=s.mode;
   try{
     if(mode==='i2v'){if(!f.type.startsWith('image/'))throw Error('اختر ملف صورة.');
       const d=await shrink(f);s.src.i2v={preview:d,data:d}}
@@ -275,6 +276,7 @@ async function go(){
   if(!key){showKey(true);$('apiKey').focus();return err('أضف مفتاح fal أولًا.')}
   if(!src)return err(mode==='v2v'?'اختر فيديو أولًا.':'اختر صورة أولًا.');
   if(!prompt)return err('اكتب وصف المشهد أولًا.');
+  if(!$('consent').checked)return err('علّم على خانة الموافقة فوق الزر أولًا.');
   if(seed&&(!/^\d{1,10}$/.test(seed)||+seed>2147483647))return err('رقم البذرة يجب أن يكون عددًا صحيحًا بأرقام إنجليزية، ولا يتجاوز 2147483647.');
   s.busy=true;s.result=null;$('waitT').textContent='يجري رفع الملف';$('waitS').textContent='';$('cancel').hidden=true;draw();
   try{
