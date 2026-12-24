@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>استوديو Wan 2.2</title>
+<title>استوديو Wan</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;
@@ -25,6 +25,7 @@ h1{font-size:20px;font-weight:600;margin:0;line-height:1.3}
 h2{font-size:16px;font-weight:600;margin:0 0 10px}
 .card{background:var(--card);border-radius:16px;padding:16px}
 .plain{background:none;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:12px;cursor:pointer}.check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--main)}
 .link{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .note{color:var(--soft);font-size:13.5px;margin:6px 0 0}
 .field{margin-top:16px}
@@ -44,7 +45,6 @@ h2{font-size:16px;font-weight:600;margin:0 0 10px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chips button{border:1px solid var(--line);background:none;border-radius:99px;min-height:40px;padding:0 14px;font-size:14px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-input[type=range]{padding:0;border:0;background:none;accent-color:var(--main)}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
 .go{width:100%;border:0;background:var(--main);color:var(--on);border-radius:12px;min-height:50px;font-weight:600;margin-top:16px}
 .go:disabled{opacity:.5;cursor:not-allowed}
@@ -59,7 +59,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 </style>
 </head>
 <body>
-<header><h1>استوديو Wan 2.2</h1><button class="plain" id="keyBtn" aria-expanded="false">مفتاح fal</button></header>
+<header><h1>استوديو Wan</h1><button class="plain" id="keyBtn" aria-expanded="false">مفتاح fal</button></header>
 <main>
 <section class="card" id="keyBox" hidden>
   <h2>اربط حسابك في fal</h2>
@@ -91,18 +91,16 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
   <div class="field"><label for="prompt">صف المشهد الذي تريده</label>
     <textarea id="prompt" dir="auto"></textarea>
     <div class="row chips" id="chips"></div>
-    <p class="note">اكتب الحركة والإضاءة وزاوية الكاميرا. الوصف بالإنجليزية يعطي عادةً نتيجة أدق.</p></div>
-  <div class="field" id="strBox"><label for="strength">مقدار التغيير: <output id="strOut"></output></label>
-    <input id="strength" type="range" min="0.3" max="1" step="0.05" value="0.8">
-    <p class="note">القيمة الأقل تحافظ على الفيديو الأصلي، والأعلى تغيّر المشهد أكثر.</p></div>
-  <div class="field"><span class="lab">المدة</span><div class="seg" id="frames"><button type="button" data-v="49">3 ثوانٍ</button><button type="button" data-v="81">5 ثوانٍ</button><button type="button" data-v="129">8 ثوانٍ</button><button type="button" data-v="161">10 ثوانٍ</button></div></div>
+    <p class="note" id="tip"></p></div>
+  <label class="check" id="keepBox"><input id="keep" type="checkbox" checked><span>الحفاظ على الأشخاص والعناصر وحركة الكاميرا كما هي</span></label>
+  <div class="field" id="durBox"><span class="lab">المدة</span><div class="seg" id="frames"><button type="button" data-v="49">3 ثوانٍ</button><button type="button" data-v="81">5 ثوانٍ</button></div></div>
   <div class="field"><span class="lab">الدقة</span><div class="seg" id="res"><button type="button" data-v="480p">480p</button><button type="button" data-v="720p">720p</button><button type="button" data-v="1080p">1080p</button></div><p class="note" id="resNote"></p></div>
   <details class="field"><summary>خيارات إضافية</summary>
     <div class="two">
       <div><label class="lab" for="aspect">الأبعاد</label><select id="aspect"><option value="auto">مثل الأصل</option><option value="16:9">عرضي 16:9</option><option value="9:16">طولي 9:16</option><option value="1:1">مربع 1:1</option></select></div>
       <div><label class="lab" for="seed">رقم البذرة</label><input id="seed" inputmode="numeric" dir="ltr" placeholder="عشوائي"></div>
     </div>
-    <div class="field"><label for="neg">ما لا تريده في المشهد</label><input id="neg" dir="auto" value="blurry, low quality, distorted, deformed, flickering, artifacts, watermark, text"></div>
+    <div class="field" id="negBox"><label for="neg">ما لا تريده في المشهد</label><input id="neg" dir="auto" value="morphing, warping, deformed hands, extra fingers, extra limbs, distorted face, objects appearing or disappearing, inconsistent details, flickering, blurry, low quality, watermark, text"></div>
   </details>
   <button class="go" id="go" type="button">إنشاء الفيديو</button>
   <p class="note" id="cost"></p>
@@ -116,19 +114,22 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <script>
 {
 const $=i=>document.getElementById(i), API='https://queue.fal.run/', MODELS={
-  i2v:'fal-ai/wan/v2.2-a14b/image-to-video', v2v:'fal-ai/wan/v2.2-a14b/video-to-video'};
+  i2v:'fal-ai/wan/v2.2-a14b/image-to-video', v2v:'fal-ai/wan/v2.7/edit-video'};
 const UP='fal-ai/seedvr/upscale/video', REST='https://rest.fal.ai/', MAX_VIDEO=90*1024*1024;
 const PRICE={'480p':.04,'720p':.08,'1080p':.08}, RES_NOTE={'480p':'للتجربة السريعة بأقل تكلفة.','720p':'أعلى دقة يخرجها النموذج مباشرة.',
   '1080p':'يُنشأ المقطع بدقة 720p ثم تُرفع دقته بنموذج آخر، ويستغرق وقتًا أطول.'};
 // رفع الدقة: 0.001 دولار لكل ميغابكسل، والإطارات تتضاعف بعد التنعيم
-const cost=()=>s.frames/16*PRICE[s.res]+(s.res==='1080p'?1920*1080/1e6*s.frames*2*.001:0);
+const EDIT_PRICE={'720p':.10,'1080p':.15};
+const cost=()=>s.mode==='v2v'?(s.src.v2v?.dur||0)*EDIT_PRICE[s.res]
+  :s.frames/16*PRICE[s.res]+(s.res==='1080p'?1920*1080/1e6*s.frames*2*.001:0);
+const KEEP=' Keep the people, faces, clothing, objects, actions, camera movement and composition exactly the same as the original video. Change nothing else.';
 const IDEAS={
  i2v:[['اقتراب سينمائي','Slow cinematic push-in, the subject comes alive with subtle natural movement, soft golden hour light, shallow depth of field.'],
   ['رياح وغبار','Strong wind blows across the scene, dust and leaves drift past the camera, dramatic clouds moving, handheld camera.'],
   ['دوران حول المنتج','The camera orbits smoothly around the product, clean studio lighting, soft reflections, steady motion.']],
- v2v:[['ليل ومطر','The same scene at night in heavy rain, wet reflective ground, neon lights, cinematic lighting.'],
-  ['صحراء عند الغروب','The same action in a vast desert at sunset, warm orange light, dunes in the background.'],
-  ['رسوم متحركة','The same scene as a hand-painted animated film, rich colors, soft brush textures.']]};
+ v2v:[['ليل ومطر','Change the time to night with steady rain, wet reflective ground and soft street lighting.'],
+  ['غروب دافئ','Change the lighting to a warm golden sunset with a soft orange sky.'],
+  ['رسوم متحركة','Convert the video to a hand-painted animation style with rich colors.']]};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('wan.'+k))??d}catch{return d}},
   set(k,v){try{v==null?localStorage.removeItem('wan.'+k):localStorage.setItem('wan.'+k,JSON.stringify(v))}catch{}}};
 const s={mode:'i2v',frames:81,res:'720p',src:{},result:null,busy:false};
@@ -141,10 +142,11 @@ function draw(){
   for(const [id,v] of [['mode',s.mode],['frames',s.frames],['res',s.res]])
     for(const b of $(id).children){b.setAttribute('aria-pressed',b.dataset.v==v);b.disabled=s.busy&&id==='mode'}
   const v2v=s.mode==='v2v', src=s.src[s.mode], url=s.result||src?.preview;
-  $('strBox').hidden=!v2v;$('strOut').textContent=Math.round($('strength').value*100)+'%';
+  $('keepBox').hidden=!v2v;$('durBox').hidden=$('negBox').hidden=v2v;$('res').children[0].hidden=v2v;
+  $('tip').textContent=v2v?'اكتب تعديلًا واحدًا واضحًا في كل مرة، مثل تغيير الخلفية أو الإضاءة. الوصف بالإنجليزية أدق عادةً.':'اطلب حركة واحدة بسيطة تناسب الصورة، فكثرة الحركات تفسد التفاصيل. الوصف بالإنجليزية أدق عادةً.';
   $('pickT').textContent=v2v?'اختر فيديو':'اختر صورة';
-  $('pickS').textContent=v2v?'MP4 أو MOV أو WebM، حتى 90 ميغابايت':'JPG أو PNG أو WebP';
-  $('file').accept=v2v?'video/mp4,video/quicktime,video/webm':'image/jpeg,image/png,image/webp';
+  $('pickS').textContent=v2v?'MP4 أو MOV، من ثانيتين إلى 10 ثوانٍ، حتى 90 ميغابايت':'JPG أو PNG أو WebP';
+  $('file').accept=v2v?'video/mp4,video/quicktime':'image/jpeg,image/png,image/webp';
   const isVid=!!s.result||v2v;
   $('pick').hidden=!!url;$('img').hidden=!url||isVid;$('vid').hidden=!url||!isVid;
   if(url&&isVid){if($('vid').getAttribute('src')!==url)$('vid').src=url}
@@ -152,8 +154,8 @@ function draw(){
   $('change').hidden=!src||s.busy;$('back').hidden=!s.result||!src;$('save').hidden=$('open').hidden=!s.result;if(s.result)$('open').href=s.result;if(!url||!isVid)$('info').hidden=true;prep(s.result);
   $('wait').hidden=!s.busy;$('go').disabled=s.busy;
   $('keyBtn').textContent=key?'المفتاح محفوظ':'أضف مفتاح fal';
-  $('resNote').textContent=RES_NOTE[s.res];
-  $('cost').textContent=`التكلفة التقريبية: ${cost().toFixed(2)} دولار، تُخصم من حسابك في fal.`;
+  $('resNote').textContent=v2v?'يُعدَّل المقطع بطوله الكامل، ويبقى صوته الأصلي.':RES_NOTE[s.res];
+  $('cost').textContent=v2v&&!src?.dur?`التكلفة: ${EDIT_PRICE[s.res].toFixed(2)} دولار لكل ثانية، تُخصم من حسابك في fal.`:`التكلفة التقريبية: ${cost().toFixed(2)} دولار، تُخصم من حسابك في fal.`;
 }
 function chips(){$('chips').replaceChildren(...IDEAS[s.mode].map(([t,p])=>{const b=document.createElement('button');
   b.type='button';b.textContent=t;b.onclick=()=>{$('prompt').value=p};return b}))}
@@ -195,10 +197,10 @@ async function take(f){
   try{
     if(mode==='i2v'){if(!f.type.startsWith('image/'))throw Error('اختر ملف صورة.');
       const d=await shrink(f);s.src.i2v={preview:d,data:d}}
-    else{if(!f.type.startsWith('video/'))throw Error('اختر ملف فيديو.');
+    else{if(!/^video\/(mp4|quicktime|x-m4v)$/.test(f.type))throw Error('اختر ملف فيديو بصيغة MP4 أو MOV.');
       if(f.size>MAX_VIDEO)throw Error('حجم الفيديو أكبر من 90 ميغابايت. اختر مقطعًا أقصر.');
       const u=URL.createObjectURL(f),dur=await duration(u);
-      if(dur&&dur<1.1){URL.revokeObjectURL(u);throw Error('الفيديو قصير جدًّا. اختر مقطعًا مدته ثانيتان على الأقل.')}
+      if(dur&&(dur<2||dur>10.05)){URL.revokeObjectURL(u);throw Error(dur<2?'الفيديو قصير جدًّا. اختر مقطعًا مدته ثانيتان على الأقل.':'الفيديو أطول من 10 ثوانٍ. قصّه من تطبيق الصور ثم اختره من جديد.')}
       const old=s.src.v2v?.preview;s.src.v2v={preview:u,file:f,dur};if(old)URL.revokeObjectURL(old)}
     s.result=null;draw()}
   catch(e){err(e.message)}}
@@ -257,19 +259,21 @@ async function go(){
   if(!key){showKey(true);$('apiKey').focus();return err('أضف مفتاح fal أولًا.')}
   if(!src)return err(mode==='v2v'?'اختر فيديو أولًا.':'اختر صورة أولًا.');
   if(!prompt)return err('اكتب وصف المشهد أولًا.');
-  if(seed&&!/^\d{1,10}$/.test(seed))return err('رقم البذرة يجب أن يكون عددًا صحيحًا بأرقام إنجليزية.');
+  if(seed&&(!/^\d{1,10}$/.test(seed)||+seed>2147483647))return err('رقم البذرة يجب أن يكون عددًا صحيحًا بأرقام إنجليزية، ولا يتجاوز 2147483647.');
   s.busy=true;s.result=null;$('waitT').textContent='يجري رفع الملف';$('waitS').textContent='';$('cancel').hidden=true;draw();
   try{
-    const input={prompt,negative_prompt:$('neg').value.trim(),num_frames:s.frames,frames_per_second:16,resolution:s.res==='1080p'?'720p':s.res,
-      video_quality:'maximum',acceleration:s.res==='480p'?'regular':'none',
-      aspect_ratio:$('aspect').value,enable_safety_checker:true,enable_output_safety_checker:true};
+    const input=mode==='v2v'
+      ?{prompt:prompt+($('keep').checked?KEEP:''),resolution:s.res,audio_setting:'origin',enable_safety_checker:true}
+      :{prompt,negative_prompt:$('neg').value.trim(),num_frames:s.frames,frames_per_second:16,num_inference_steps:40,
+        resolution:s.res==='1080p'?'720p':s.res,video_quality:'maximum',acceleration:'none',
+        aspect_ratio:$('aspect').value,enable_safety_checker:true,enable_output_safety_checker:true};
+    const up=mode==='i2v'&&s.res==='1080p';
+    if(mode==='v2v'&&$('aspect').value!=='auto')input.aspect_ratio=$('aspect').value;
     if(seed)input.seed=+seed;
-    if(mode==='v2v'){const t=src.file.type;input.video_url=await upload(src.file,'input.'+(t.includes('quicktime')?'mov':t.includes('webm')?'webm':'mp4'));
-      if(src.dur)input.num_frames=Math.max(17,Math.min(s.frames,Math.floor(src.dur*16)));
-      input.strength=+$('strength').value;input.resample_fps=true}
+    if(mode==='v2v')input.video_url=await upload(src.file,'input.'+(src.file.type.includes('quicktime')?'mov':'mp4'));
     else input.image_url=await upload(await toBlob(src.data),'input.jpg');
     $('waitT').textContent='يجري إرسال الطلب';
-    const up=s.res==='1080p',r=await submit(MODELS[mode],input);
+    const r=await submit(MODELS[mode],input);
     $('cancel').hidden=false;
     await follow({status_url:r.status_url,response_url:r.response_url,cancel_url:r.cancel_url,prompt,up,at:Date.now()})}
   catch(e){s.busy=false;err(e.message);if(e.status===401)showKey(true);draw()}
@@ -290,10 +294,10 @@ $('save').onclick=async()=>{const f=ready.file;if(!f)return;err();
   const b=URL.createObjectURL(f),a=document.createElement('a');a.href=b;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(b),6e4)};
 $('vid').onloadedmetadata=()=>{const v=$('vid');if(!v.videoWidth)return;$('info').hidden=false;
   $('info').textContent=`${s.result?'الناتج':'الأصل'}: ${v.videoWidth}×${v.videoHeight} بكسل، ${v.duration.toFixed(1)} ث`};
-$('mode').onclick=e=>{const v=e.target.dataset.v;if(v&&!s.busy){s.mode=v;s.result=null;err();chips();draw()}};
+$('mode').onclick=e=>{const v=e.target.dataset.v;if(v&&!s.busy&&v!==s.mode){s.mode=v;if(v==='v2v'&&s.res==='480p')s.res='720p';$('prompt').value='';s.result=null;err();chips();draw()}};
 $('frames').onclick=e=>{const v=e.target.dataset.v;if(v){s.frames=+v;draw()}};
 $('res').onclick=e=>{const v=e.target.dataset.v;if(v){s.res=v;draw()}};
-$('strength').oninput=draw;$('go').onclick=go;
+$('go').onclick=go;
 $('pick').onclick=$('change').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';take(f)};
 $('back').onclick=()=>{s.result=null;draw()};
