@@ -49,7 +49,8 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .go{width:100%;border:0;background:var(--main);color:var(--on);border-radius:12px;min-height:50px;font-weight:600;margin-top:16px}
 .go:disabled{opacity:.5;cursor:not-allowed}
 .err{color:var(--bad);margin:10px 0 0;overflow-wrap:anywhere}
-.key{display:flex;gap:8px;margin-top:8px}.key button{flex:none}
+#keyMsg{margin:10px 0 0;font-weight:500}.vh{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+.key{position:relative;display:flex;gap:8px;margin-top:8px}.key button{flex:none}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .list button{border:0;background:none;padding:0;text-align:start}
 .list video{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:var(--stage);display:block}
@@ -64,7 +65,8 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <section class="card" id="keyBox" hidden>
   <h2>اربط حسابك في fal</h2>
   <div>النموذج يعمل على خوادم fal، وتُحتسب التكلفة على حسابك. أنشئ مفتاحًا من <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">صفحة المفاتيح</a> ثم ألصقه هنا.</div>
-  <form class="key" id="keyForm"><input id="apiKey" type="password" dir="ltr" autocomplete="off" aria-label="مفتاح fal"><button class="plain">حفظ</button></form>
+  <form class="key" id="keyForm"><input class="vh" type="text" name="username" value="fal" autocomplete="username" tabindex="-1" aria-hidden="true" readonly><input id="apiKey" name="password" type="password" dir="ltr" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="مفتاح fal" placeholder="ألصق المفتاح هنا"><button class="plain" id="keySave">حفظ</button></form>
+  <p id="keyMsg" role="status" hidden></p>
   <p class="note">يُحفظ المفتاح في هذا المتصفح فقط، ولا يُرسل إلا إلى fal. <button class="plain" id="forget" type="button">حذف المفتاح</button></p>
 </section>
 
@@ -320,9 +322,23 @@ $('back').onclick=()=>{s.result=null;draw()};
 const st=$('stage');st.ondragover=e=>{e.preventDefault();st.classList.add('over')};st.ondragleave=()=>st.classList.remove('over');
 st.ondrop=e=>{e.preventDefault();st.classList.remove('over');take(e.dataTransfer.files[0])};
 $('keyBtn').onclick=()=>showKey($('keyBox').hidden);
-$('keyForm').onsubmit=e=>{e.preventDefault();const v=$('apiKey').value.trim();if(!v)return;key=v;store.set('key',v);$('apiKey').value='';showKey(false);err();draw();
+const keyMsg=(t,bad)=>{$('keyMsg').hidden=!t;$('keyMsg').textContent=t||'';$('keyMsg').style.color=bad?'var(--bad)':''};
+async function checkKey(k){ // طلب مجاني لا يُنشئ شيئًا مدفوعًا
+  try{const r=await fetch(REST+'storage/upload/initiate?storage_type=fal-cdn-v3',{method:'POST',headers:{Authorization:'Key '+k,'Content-Type':'application/json'},body:JSON.stringify({file_name:'check.txt',content_type:'text/plain'})});
+    return r.ok?'ok':r.status===401?'bad':r.status===403?'denied':'unknown'}catch{return'unknown'}}
+$('keyForm').onsubmit=async e=>{e.preventDefault();
+  const v=$('apiKey').value.replace(/[\s"'\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').replace(/^(FAL_KEY=|Key(?=fal_|[0-9a-f]{8}-))/i,'');
+  if(!v)return keyMsg('ألصق المفتاح في الخانة أولًا.',true);
+  if(/[^\x21-\x7E]/.test(v)||/[•…]/.test(v))return keyMsg('هذا نص مخفي أو غير كامل. اضغط Copy بجانب المفتاح في fal ثم ألصقه.',true);
+  $('keySave').disabled=true;keyMsg('يجري التحقق من المفتاح');
+  const st=await checkKey(v);$('keySave').disabled=false;
+  if(st==='bad')return keyMsg('لم يقبل fal هذا المفتاح، فلم يُحفظ. أنشئ مفتاحًا جديدًا وانسخه كاملًا.',true);
+  key=v;store.set('key',v);const kept=store.get('key','')===v;$('apiKey').value='';err();draw();
+  try{navigator.storage?.persist?.()}catch{}
+  keyMsg(!kept?'المفتاح يعمل الآن، لكن المتصفح يمنع حفظه وسيُفقد عند إغلاق الصفحة. افتح الموقع في Safari خارج التصفح الخاص.':
+    st==='ok'?'حُفظ المفتاح، وقبله fal.':st==='denied'?'حُفظ المفتاح، لكن fal رفض صلاحيته. تأكد من رصيدك ومن صلاحيات المفتاح.':'حُفظ المفتاح، لكن تعذّر التحقق منه الآن.',!kept||st==='denied');
   const j=store.get('job');if(j&&!s.busy)follow(j)};
-$('forget').onclick=()=>{key='';store.set('key',null);draw()};
+$('forget').onclick=()=>{key='';store.set('key',null);keyMsg('حُذف المفتاح من هذا المتصفح.');draw()};
 
 chips();hist();draw();if(!key)showKey(true);
 const old=store.get('job');if(old&&key)follow(old);
